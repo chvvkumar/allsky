@@ -81,6 +81,11 @@ function ListImages() {
 	echo "          <i class='fa fa-arrow-left'></i> Back";
 	echo "      </a>";
 	echo "      <div class='images-toolbar-actions'>";
+	echo "          <label class='images-size' title='Thumbnail size'>";
+	echo "              <i class='fa fa-image'></i><span class='sr-only'>Thumbnail size</span>";
+	echo "              <input type='range' id='images-size' min='60' max='400' step='20' value='160'>";
+	echo "              <i class='fa fa-image fa-lg'></i>";
+	echo "          </label>";
 	echo "          <button type='button' class='btn btn-default' id='images-sort-toggle' title='Change the sort order'>";
 	echo "              <i class='fa'></i> <span></span>";
 	echo "          </button>";
@@ -90,7 +95,36 @@ function ListImages() {
 	echo "          <button type='button' class='btn btn-danger hidden' id='images-delete-selected' disabled>";
 	echo "              <i class='fa fa-trash'></i> <span>Delete 0</span>";
 	echo "          </button>";
+	// generateForDay.sh is only run for dates, so not for directories of test images.
+	$canRegenerate = (preg_match('/^[0-9]{8}$/', $chosen_day) === 1);
+	if ($canRegenerate) {
+	echo "          <div class='btn-group'>";
+	echo "              <button type='button' class='btn btn-default dropdown-toggle' id='images-regenerate-menu' data-toggle='dropdown' aria-haspopup='true' aria-expanded='false' title='Create the files for this day again from the images it has now. Existing files are replaced.'>";
+	echo "                  <i class='fa fa-rotate'></i> Regenerate <span class='caret'></span>";
+	echo "              </button>";
+	echo "              <ul class='dropdown-menu dropdown-menu-right'>";
+	echo "                  <li><a href='#' class='images-regenerate-item' data-type='timelapse'>Timelapse</a></li>";
+	echo "                  <li><a href='#' class='images-regenerate-item' data-type='keogram'>Keogram</a></li>";
+	echo "                  <li><a href='#' class='images-regenerate-item' data-type='startrails'>Startrails</a></li>";
+	if (keolapseInFlow()) {
+		echo "                  <li><a href='#' class='images-regenerate-item' data-type='keolapse'>Keolapse</a></li>";
+	}
+	echo "                  <li role='separator' class='divider'></li>";
+	echo "                  <li><a href='#' class='images-regenerate-item' data-type='all'>All</a></li>";
+	echo "              </ul>";
+	echo "          </div>";
+	}
 	echo "      </div>";
+	echo "  </div>";
+	echo "  <div id='images-regenerate-status' class='images-regenerate-status hidden'>";
+	echo "      <div id='images-regenerate-alert' class='alert alert-info'>";
+	echo "          <button type='button' id='images-regenerate-dismiss' class='close' title='Dismiss (a running job keeps going on the Pi)' aria-label='Dismiss'><span aria-hidden='true'>&times;</span></button>";
+	echo "          <i id='images-regenerate-icon' class='fa fa-spinner fa-spin'></i> ";
+	echo "          <strong id='images-regenerate-text'></strong> ";
+	echo "          <span id='images-regenerate-elapsed' class='images-regenerate-elapsed'></span>";
+	echo "          <a href='#' id='images-regenerate-toggle' class='images-regenerate-toggle'>Hide output</a>";
+	echo "      </div>";
+	echo "      <pre id='images-regenerate-log' class='images-regenerate-log'></pre>";
 	echo "  </div>";
 	echo "  <div class='well well-sm system-summary-card images-summary-card'>";
 	echo "      <div class='images-summary-header'>";
@@ -209,6 +243,11 @@ $(document).ready(function () {
     );
   }
 
+  // Is the end of the grid in, or nearly in, view? 400 matches the IntersectionObserver below.
+  function sentinelInView() {
+    return sentinelElement.getBoundingClientRect().top < window.innerHeight + 400;
+  }
+
   function renderNextBatch() {
     if (renderedCount >= imageItems.length) {
       loadingElement.textContent = 'All images loaded';
@@ -216,9 +255,14 @@ $(document).ready(function () {
       return;
     }
 
-    const nextItems = imageItems.slice(renderedCount, renderedCount + batchSize);
-    galleryElement.insertAdjacentHTML('beforeend', nextItems.map(buildImageItem).join(''));
-    renderedCount += nextItems.length;
+    // More images are only asked for when the sentinel comes into view.
+    // If a batch does not push it out of view, as with small thumbnails on a large screen,
+    // that never happens again, so keep adding batches until it is out of view.
+    do {
+      const nextItems = imageItems.slice(renderedCount, renderedCount + batchSize);
+      galleryElement.insertAdjacentHTML('beforeend', nextItems.map(buildImageItem).join(''));
+      renderedCount += nextItems.length;
+    } while (renderedCount < imageItems.length && sentinelInView());
     gallery.refresh();
 
     if (renderedCount >= imageItems.length) {
@@ -278,6 +322,46 @@ $(document).ready(function () {
     // Use the default.
   }
   setSortOrder(storedSortOrder === 'ascending' || storedSortOrder === 'descending' ? storedSortOrder : defaultSortOrder);
+
+  // Thumbnail size. It is the minimum width of a grid column, so the grid always fills the page.
+  // Like the sort order, the choice is remembered by the browser.
+  const sizeKey = 'allsky.images.thumbSize';
+  const sizeSlider = document.getElementById('images-size');
+
+  function setThumbSize(value) {
+    let size = parseInt(value, 10);
+    if (isNaN(size)) {
+      size = parseInt(sizeSlider.defaultValue, 10);
+    }
+    size = Math.min(Math.max(size, parseInt(sizeSlider.min, 10)), parseInt(sizeSlider.max, 10));
+    sizeSlider.value = size;
+    galleryElement.style.setProperty('--images-thumb-min', size + 'px');
+    // There is no room for the name and date under a small thumbnail.
+    galleryElement.classList.toggle('images-grid-compact', size < 120);
+  }
+
+  sizeSlider.addEventListener('input', function () {
+    setThumbSize(sizeSlider.value);
+    // Smaller thumbnails can bring the end of the grid into view.
+    if (sentinelInView()) {
+      renderNextBatch();
+    }
+  });
+  sizeSlider.addEventListener('change', function () {
+    try {
+      window.localStorage.setItem(sizeKey, sizeSlider.value);
+    } catch (e) {
+      // Not remembered, but the new size still applies to this page.
+    }
+  });
+
+  let storedSize = null;
+  try {
+    storedSize = window.localStorage.getItem(sizeKey);
+  } catch (e) {
+    // Use the default.
+  }
+  setThumbSize(storedSize);
 
   // Selection mode. Clicking a thumbnail selects it instead of opening it.
   const selectToggle = document.getElementById('images-select-toggle');
@@ -393,7 +477,7 @@ $(document).ready(function () {
       loadingElement.textContent = 'No images left for this day';
       sentinelElement.classList.add('hidden');
     } else if (renderedCount >= imageItems.length ||
-        sentinelElement.getBoundingClientRect().top < window.innerHeight + 400) {
+        sentinelInView()) {
       // The sentinel may already be in view, in which case it will not trigger again.
       renderNextBatch();
     } else {
@@ -463,6 +547,194 @@ $(document).ready(function () {
     button.addEventListener('click', function () { deleteCurrentImage(button); });
     toolbar.appendChild(button);
   });
+
+<?php if ($canRegenerate) { ?>
+  // Regenerate the timelapse, keogram, startrails and/or keolapse for this day.
+  // The Pi remembers the latest run for the day so a page refresh resumes polling,
+  // or redisplays the final result, until dismissed.
+  const regenMenu = document.getElementById('images-regenerate-menu');
+  const regenStatus = document.getElementById('images-regenerate-status');
+  const regenAlert = document.getElementById('images-regenerate-alert');
+  const regenIcon = document.getElementById('images-regenerate-icon');
+  const regenText = document.getElementById('images-regenerate-text');
+  const regenElapsed = document.getElementById('images-regenerate-elapsed');
+  const regenLog = document.getElementById('images-regenerate-log');
+  const regenToggle = document.getElementById('images-regenerate-toggle');
+  const regenDismiss = document.getElementById('images-regenerate-dismiss');
+  let regenTimer = null;
+
+  function regenRequest(request, data) {
+    return $.ajax({
+      url: 'includes/imagesutil.php?request=' + request,
+      method: 'POST',
+      dataType: 'json',
+      data: Object.assign({ day: chosenDay }, data)
+    });
+  }
+
+  // What a run creates, for use in a sentence.
+  function regenLabel(type) {
+    return type === 'all' ? 'all files' : 'the ' + type;
+  }
+
+  function stopRegenPolling() {
+    if (regenTimer) {
+      window.clearInterval(regenTimer);
+      regenTimer = null;
+    }
+  }
+
+  regenToggle.addEventListener('click', function (event) {
+    event.preventDefault();
+    const hidden = regenLog.classList.toggle('hidden');
+    regenToggle.textContent = hidden ? 'Show output' : 'Hide output';
+  });
+
+  regenDismiss.addEventListener('click', function () {
+    stopRegenPolling();
+    regenStatus.classList.add('hidden');
+    regenMenu.disabled = false;
+    regenRequest('RegenerateDismiss', {});
+  });
+
+  function formatElapsed(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    return minutes > 0 ? minutes + 'm ' + seconds + 's' : seconds + 's';
+  }
+
+  function setRegenState(kind, iconClass, text) {
+    regenAlert.className = 'alert alert-' + kind;
+    regenIcon.className = 'fa ' + iconClass;
+    regenText.textContent = text;
+  }
+
+  function appendRegenOutput(text) {
+    if (!text) {
+      return;
+    }
+    const stickToBottom = (regenLog.scrollTop + regenLog.clientHeight) >= (regenLog.scrollHeight - 20);
+    regenLog.textContent += text;
+    if (stickToBottom) {
+      regenLog.scrollTop = regenLog.scrollHeight;
+    }
+  }
+
+  // Show the final state of a run and keep it until dismissed.
+  function showRegenResult(record) {
+    stopRegenPolling();
+    const label = regenLabel(record.type);
+    if (record.exitCode === 0) {
+      setRegenState('success', 'fa-check', 'Finished regenerating ' + label + ' for ' + chosenDay + '.');
+    } else if (record.exitCode === null || record.exitCode === undefined) {
+      setRegenState('warning', 'fa-circle-question', 'Regenerating ' + label + ' for ' + chosenDay + ': no record of how it ended (the Pi may have restarted). Check the files for this day.');
+    } else {
+      setRegenState('danger', 'fa-triangle-exclamation', 'Regenerating ' + label + ' for ' + chosenDay + ' failed (exit code ' + record.exitCode + '). See output below.');
+      regenLog.classList.remove('hidden');
+      regenToggle.textContent = 'Hide output';
+    }
+    if (record.finishedAt && record.startedAt) {
+      regenElapsed.textContent = 'Took ' + formatElapsed(record.finishedAt - record.startedAt) + ' (finished ' + new Date(record.finishedAt).toLocaleTimeString() + ').';
+    } else {
+      regenElapsed.textContent = '';
+    }
+    regenMenu.disabled = false;
+  }
+
+  // Poll a run until it finishes. Works for a fresh start and for a resumed page.
+  function watchRegenRun(record) {
+    regenMenu.disabled = true;
+    regenStatus.classList.remove('hidden');
+    regenLog.textContent = '';
+    regenLog.classList.remove('hidden');
+    regenToggle.textContent = 'Hide output';
+    setRegenState('info', 'fa-spinner fa-spin', 'Regenerating ' + regenLabel(record.type) + ' for ' + chosenDay + '. This can take several minutes.');
+    regenElapsed.textContent = '';
+
+    let offset = 0;
+    let polling = false;
+
+    function poll() {
+      if (polling) {
+        return;
+      }
+      polling = true;
+      regenElapsed.textContent = 'Running for ' + formatElapsed(Date.now() - record.startedAt) + '.';
+      regenRequest('RegenerateOutput', { runId: record.runId, offset: offset }).done(function (data) {
+        if (data.missing) {
+          record.done = true;
+          record.exitCode = null;
+          showRegenResult(record);
+          return;
+        }
+        offset = data.offset || 0;
+        appendRegenOutput(data.output || '');
+        if (data.done) {
+          record.done = true;
+          record.exitCode = data.exitCode;
+          record.finishedAt = data.finishedAt || Date.now();
+          showRegenResult(record);
+        }
+      }).fail(function () {
+        appendRegenOutput('\n[lost contact with the server, retrying]\n');
+      }).always(function () {
+        polling = false;
+      });
+    }
+
+    stopRegenPolling();
+    regenTimer = window.setInterval(poll, 2000);
+    poll();
+  }
+
+  function startRegenerate(type) {
+    regenMenu.disabled = true;
+    regenStatus.classList.remove('hidden');
+    regenLog.textContent = '';
+    setRegenState('info', 'fa-spinner fa-spin', 'Starting to regenerate ' + regenLabel(type) + ' for ' + chosenDay + '...');
+    regenElapsed.textContent = '';
+    regenStatus.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    regenRequest('RegenerateStart', { type: type }).done(function (started) {
+      watchRegenRun({ runId: started.runId, type: type, startedAt: started.startedAt || Date.now(), done: false });
+    }).fail(function (xhr) {
+      setRegenState('danger', 'fa-triangle-exclamation', (xhr.responseJSON && xhr.responseJSON.message) || 'Unable to start regeneration.');
+      regenMenu.disabled = false;
+    });
+  }
+
+  document.querySelectorAll('.images-regenerate-item').forEach(function (item) {
+    item.addEventListener('click', function (event) {
+      event.preventDefault();
+      if (!regenMenu.disabled) {
+        startRegenerate(item.dataset.type);
+      }
+    });
+  });
+
+  // Resume after a page load.
+  // Still running -> keep polling; finished -> show the result until dismissed.
+  regenRequest('RegenerateLatest', {}).done(function (data) {
+    const record = data && data.record;
+    if (!record) {
+      return;
+    }
+    if (record.done) {
+      regenStatus.classList.remove('hidden');
+      regenLog.textContent = '';
+      regenLog.classList.add('hidden');
+      regenToggle.textContent = 'Show output';
+      showRegenResult(record);
+      // Pull the saved log back so "Show output" still has something to show.
+      regenRequest('RegenerateOutput', { runId: record.runId, offset: 0 }).done(function (data) {
+        regenLog.textContent = data.missing ? '(output no longer available on the Pi)' : (data.output || '');
+      });
+    } else {
+      watchRegenRun(record);
+    }
+  });
+<?php } ?>
 
   renderNextBatch();
 

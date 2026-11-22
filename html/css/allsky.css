@@ -5332,7 +5332,21 @@ blockquote footer {
 .images-grid {
     display: grid;
     gap: 16px;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    /* --images-thumb-min is set by the size slider. min() keeps one column from being wider than a phone. */
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--images-thumb-min, 160px), 100%), 1fr));
+}
+
+.images-grid.images-grid-compact {
+    gap: 8px;
+}
+
+.images-grid-compact .images-grid-item {
+    padding: 4px;
+}
+
+.images-grid-compact .images-grid-name,
+.images-grid-compact .images-grid-date {
+    display: none;
 }
 
 .images-grid-loading {
@@ -5391,6 +5405,7 @@ blockquote footer {
 }
 
 .images-toolbar {
+    align-items: flex-start;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -5404,11 +5419,62 @@ blockquote footer {
     margin-left: auto;
 }
 
+.images-size {
+    align-items: center;
+    color: var(--bs3-text-muted);
+    display: flex;
+    flex: 0 0 auto;
+    font-weight: normal;
+    gap: 8px;
+    margin: 0;
+    min-height: 34px;	/* as tall as the buttons, for a finger */
+}
+
+.images-size input[type=range] {
+    flex: 1 1 auto;
+    margin: 0;
+    min-width: 0;
+    width: 160px;
+    touch-action: pan-y;	/* a sideways drag moves the slider, not the page */
+}
+
 /* On a phone the buttons wrap. Let them flow from the left with the Back button. */
 @media (max-width: 767px) {
     .images-toolbar-actions {
         display: contents;
     }
+
+    /* The slider gets a row of its own, under the buttons. */
+    .images-size {
+        flex: 1 1 100%;
+        order: 1;
+    }
+}
+
+.images-regenerate-status {
+    margin-top: 12px;
+}
+
+.images-regenerate-status .alert {
+    margin-bottom: 6px;
+    padding-right: 36px;
+}
+
+.images-regenerate-elapsed {
+    opacity: 0.8;
+}
+
+.images-regenerate-toggle {
+    margin-left: 10px;
+    white-space: nowrap;
+}
+
+.images-regenerate-log {
+    font-size: 12px;
+    margin-bottom: 12px;
+    max-height: 240px;
+    overflow: auto;
+    white-space: pre-wrap;
 }
 
 .images-selecting .images-grid-item {

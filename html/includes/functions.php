@@ -550,6 +550,33 @@ function is_valid_directory($directory_name) {
 
 /**
 *
+* Return true if the Keolapse module is installed and enabled in the Night to Day flow.
+* This is the same check keolapse_in_flow() in generateForDay.sh does.
+*
+*/
+function keolapseInFlow() {
+	$module = "allsky_keotimelapse.py";
+	if (! is_file(ALLSKY_MY_MODULES . "/$module") &&
+			! is_file(ALLSKY_MODULE_LOCATION . "/modules/$module")) {
+		return false;
+	}
+
+	$flow = @file_get_contents(ALLSKY_MODULES . "/postprocessing_nightday.json");
+	$flow = ($flow === false) ? null : json_decode($flow, true);
+	if (! is_array($flow)) {
+		return false;
+	}
+	foreach ($flow as $entry) {
+		if (is_array($entry) && ($entry['module'] ?? null) === $module &&
+				in_array($entry['enabled'] ?? null, [true, "true"], true)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+*
 * Add CSRF Token to form
 *
 */
