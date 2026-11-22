@@ -301,9 +301,13 @@ foreach ($p as $key => $value) {
      *   stdout on success, or stdout/stderr on failure.
      *
      * Caveats:
-     *  - Environment is cleared by default; pass through only what you need.
+     *  - The environment is PROCESS_ENV: a fixed PATH and nothing else.
      *  - If a child expects stdin, this helper would need extending.
      */
+    // The environment given to commands: nothing from the web server, only a fixed PATH.
+    // It must not be empty: sudo 1.9.16 (Debian 13) crashes when started with no environment at all.
+    protected const PROCESS_ENV = ['PATH' => '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'];
+
     protected function runProcess(array $argv): array
     {
         $descriptors = [
@@ -311,8 +315,7 @@ foreach ($p as $key => $value) {
             2 => ['pipe', 'w'], // stderr
         ];
 
-        // Provide an empty env by default; call-site can pass a safe allow-list if needed.
-        $env = [];
+        $env = self::PROCESS_ENV;
         $cwd = null;
 
         $proc = @proc_open($argv, $descriptors, $pipes, $cwd, $env);
