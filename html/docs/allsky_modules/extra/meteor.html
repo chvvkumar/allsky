@@ -4682,10 +4682,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#aligning-the-websites-constellation-overlay" class="md-nav__link">
+  <a href="#aligning-the-allsky-websites-constellation-overlay" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Aligning the Website's constellation overlay
+        Aligning the Allsky Website's constellation overlay
       
     </span>
   </a>
@@ -6750,9 +6750,14 @@ fail because tree interiors are smooth and averaging washes out their texture.</
 <td>Reject a streak that lies on one great circle with a streak in the image before or after, however far apart: a satellite or aircraft that crossed the highest part of its path between two exposures. Needs the fisheye calibration. <strong>Off = shadow mode</strong>: logged as <code>circle-shadow</code>, and the saved meteor records <code>circle</code>. See below</td>
 </tr>
 <tr>
-<td>Upload to Remote Website</td>
+<td>Upload Meteors</td>
 <td>on</td>
-<td>Upload each hit via Allsky's <code>upload.sh</code></td>
+<td>Upload each hit, marked and unmarked, to an Allsky Website: the local Allsky Website, the remote Allsky Website (via Allsky's <code>upload.sh</code>), or both, whichever you use. See <a href="#output">Output</a></td>
+</tr>
+<tr>
+<td>Output Folder</td>
+<td>empty</td>
+<td>Folder for <code>meteors.json</code>, <code>meteors_vetoed.json</code>, the rejected crops and, with <em>Upload Meteors</em> on, the copy of the meteor images. Empty = the local Allsky Website's <code>meteors</code> folder</td>
 </tr>
 <tr>
 <td>Save Rejected-Candidate Crops</td>
@@ -6760,17 +6765,39 @@ fail because tree interiors are smooth and averaging washes out their texture.</
 <td>Save a labelling crop of every <em>rejected</em> streak (into <code>vetoed/</code>) as the negative examples for a future classifier</td>
 </tr>
 <tr>
-<td>Browse in the Allsky WebUI</td>
-<td>on</td>
-<td>Also file each meteor under <code>images/&lt;day&gt;/meteors/</code> so the WebUI's <strong>Meteors</strong> page can browse it day by day — see <a href="#output">Output</a></td>
-</tr>
-<tr>
 <td>Save Marked Copy</td>
 <td>on</td>
-<td>Extra copy with brackets <em>around</em> the streak, plus its thumbnail (the WebUI's <em>Use Marked Meteors</em> option needs both)</td>
+<td>Extra copy with a marker <em>around</em> the streak, plus its thumbnail (the WebUI's <em>Use Marked Meteors</em> option needs both)</td>
+</tr>
+<tr>
+<td>Marker Type</td>
+<td>Brackets</td>
+<td>How the marked copy marks a meteor: <em>Brackets</em>, a pair of short lines beside each end of the streak; a <em>Circle</em> around the whole streak, which is easy to find on a thumbnail, but a long faint trail passes under the ring; an <em>Open circle</em>, the ring left open where the trail crosses it; an <em>Open box</em>, the corners of a box around the streak; or an <em>Arrow</em> pointing at the middle of the streak from beside it</td>
+</tr>
+<tr>
+<td>Marker Color</td>
+<td>yellow</td>
+<td>Color of the marker on the marked copy</td>
+</tr>
+<tr>
+<td>Marker Width</td>
+<td><code>0</code></td>
+<td>Line width of the marker in pixels of the saved image. <code>0</code> = automatic: the width follows the image size (10 pixels on a 3552 pixel image), so the marker still shows when a large image is scaled down to a thumbnail. <code>2</code> gives the brackets the thin lines they had before</td>
 </tr>
 </tbody>
 </table>
+<p>Below these three settings a <strong>Marker preview</strong> draws the marker on an image as the module
+would, following the settings as you change them. It starts with the current image; <em>Choose
+image</em> opens the WebUI's image picker, so you can try the marker on any of your captured images
+at their own size. <em>Latest meteor</em>, <em>Previous meteor</em> and <em>Next meteor</em> step through the meteors
+the module saved. They take the list from <code>meteors.json</code> in the local Allsky Website's <code>meteors</code>
+folder and the images from <code>images/&lt;day&gt;/meteors/</code>; with an <em>Output Folder</em> set, <code>meteors.json</code>
+is elsewhere and these three buttons find nothing. Each button says what it does when the mouse rests on it. If the module
+recorded meteors for the image, the marker is drawn on those real streaks; otherwise on a
+made-up meteor, which you can move by clicking the image, for example to the edge. <em>100%</em> shows
+the image pixel for pixel, <em>Whole image</em> shows about what a thumbnail does. The preview shows
+what was detected when the image was taken; it does not run the detector (that is what
+<code>tools/replay_night.py</code> is for).</p>
 <p><strong>Clear nights are the hard case.</strong> Star scintillation and slight frame shake make
 bright stars flicker into short streaks that share a meteor's appear-then-disappear
 signature. The defenses are, in order of impact: geometry (a real meteor is long and
@@ -6850,29 +6877,8 @@ not in the data folder, which the package manager replaces on every update. With
 radiant matching is silently skipped. <strong>The calibration is per-camera</strong> — make it for
 your own camera with <code>calibrate_fisheye.py</code>; the package does not ship one.</p>
 <h2 id="output">Output<a class="headerlink" href="#output" title="Permanent link">¶</a></h2>
-<p>Each hit is written to <strong>two</strong> places, because the website and the WebUI want
-different layouts.</p>
-<p><strong>Website folder</strong> (<code>meteors/</code>, the source for the remote upload and the per-night
-charts):</p>
-<ul>
-<li><strong><code>meteors-&lt;timestamp&gt;.jpg</code></strong>, named like the image it is in (<code>image-&lt;timestamp&gt;.jpg</code>, the start of the exposure), plus a thumbnail in <code>meteors/thumbnails/</code> —
-  picked up automatically by Allsky's meteor gallery page. <strong>The gallery image keeps
-  the meteor's true colours, untouched.</strong></li>
-<li><strong><code>marked/meteors-&lt;timestamp&gt;-marked.jpg</code></strong> and its thumbnail in
-  <code>marked/thumbnails/</code>, when <em>Save Marked Copy</em> is on. They are in a subfolder
-  so the Website's Meteors page, which lists every image in the folder, doesn't
-  show each meteor twice. Marked copies saved by earlier versions next to the
-  gallery images can be deleted:
-  <code>rm ~/allsky/html/allsky/meteors/*-marked.jpg ~/allsky/html/allsky/meteors/thumbnails/*-marked.jpg</code>
-  (the WebUI's copies under <code>images/&lt;day&gt;/</code> are separate and stay).</li>
-<li><strong><code>meteors.json</code></strong> — a rolling log of
-  <code>{time, file, length, angle, elong, peak, frag_n, frag_ext, showers, radiant}</code>
-  for later statistics (<code>showers</code> = active by date, <code>radiant</code> = geometric
-  attribution if calibrated, <code>frag_n</code> = collinear-fragment shadow metric).</li>
-<li>Optional remote-website upload of each hit.</li>
-</ul>
-<p><strong>Allsky WebUI folder</strong> (under <code>images/&lt;day&gt;/</code>, when <em>Browse in the Allsky WebUI</em>
-is on) — the layout the WebUI's <strong>Meteors</strong> page reads:</p>
+<p>Each hit is saved under <code>images/&lt;day&gt;/</code>, like Allsky's other images. This is the
+layout the WebUI's <strong>Meteors</strong> page reads:</p>
 <div class="highlight"><pre><span></span><code>images/&lt;day&gt;/meteors/meteors-&lt;timestamp&gt;.jpg
 images/&lt;day&gt;/meteors/meteors-&lt;timestamp&gt;-marked.jpg     (Save Marked Copy)
 images/&lt;day&gt;/meteors/meteors-&lt;timestamp&gt;.json
@@ -6880,14 +6886,46 @@ images/&lt;day&gt;/meteorsthumbnails/meteors-&lt;timestamp&gt;.jpg
 images/&lt;day&gt;/meteorsthumbnails/meteors-&lt;timestamp&gt;-marked.jpg
 </code></pre></div>
 <ul>
-<li><strong><code>meteors-&lt;timestamp&gt;.json</code></strong> — a sidecar holding <em>only that image's</em> streaks
-  (same fields as the rolling log). The WebUI reads one file per image rather than
-  scanning a rolling log, so the sidecar exists alongside it, not instead of it.</li>
+<li><strong><code>meteors-&lt;timestamp&gt;.jpg</code></strong> is named like the image it is in
+  (<code>image-&lt;timestamp&gt;.jpg</code>, the start of the exposure). <strong>It keeps the meteor's true
+  colours, untouched.</strong></li>
+<li><strong><code>meteors-&lt;timestamp&gt;.json</code></strong> is a sidecar holding <em>only that image's</em> streaks
+  (same fields as the rolling log below). The WebUI reads one file per image rather
+  than scanning a rolling log.</li>
 <li><strong>Thumbnails sit in the sibling <code>meteorsthumbnails/</code></strong>, not in a <code>thumbnails/</code>
-  subfolder of <code>meteors/</code> — that is where the WebUI's Meteors page reads them. The
-  website folder above keeps its own <code>meteors/thumbnails/</code>, which its gallery page
-  expects.</li>
+  subfolder of <code>meteors/</code>. That is where the WebUI's Meteors page reads them.</li>
 </ul>
+<p><strong>The local Allsky Website's <code>meteors</code> folder</strong> (or the <em>Output Folder</em> you set). Two things are always written there:</p>
+<ul>
+<li><strong><code>meteors.json</code></strong>, a rolling log of
+  <code>{time, file, length, angle, elong, peak, frag_n, frag_ext, showers, radiant}</code>
+  for later statistics (<code>showers</code> = active by date, <code>radiant</code> = geometric
+  attribution if calibrated, <code>frag_n</code> = collinear-fragment shadow metric). The
+  per-night charts and the Night Recap and Sky Traffic modules read it.</li>
+<li><strong><code>meteors_vetoed.json</code></strong> and the crops in <code>vetoed/</code>, when <em>Save
+  Rejected-Candidate Crops</em> is on.</li>
+</ul>
+<p>With <em>Upload Meteors</em> on, each hit is also copied there, if you use the local Allsky
+Website or set an <em>Output Folder</em>, and uploaded to the remote Allsky Website, if you
+use one:</p>
+<ul>
+<li><strong><code>meteors-&lt;timestamp&gt;.jpg</code></strong> and its json, plus a thumbnail in
+  <code>meteors/thumbnails/</code>, picked up by the local Allsky Website's Meteors page.</li>
+<li><strong><code>marked/meteors-&lt;timestamp&gt;-marked.jpg</code></strong> and its thumbnail in
+  <code>marked/thumbnails/</code>, when <em>Save Marked Copy</em> is on. They are in a subfolder
+  so the local Allsky Website's Meteors page, which lists every image in the folder, doesn't
+  show each meteor twice.</li>
+</ul>
+<p>With <em>Upload Meteors</em> off, the images exist once, under <code>images/&lt;day&gt;/</code>, and are
+removed with the day's other images when Allsky cleans up old days.</p>
+<p><strong>Updating from v1.0.x.</strong> Those versions always saved the meteor images in the local
+Allsky Website's <code>meteors</code> folder. If no copy goes to the local Allsky Website now (<em>Upload Meteors</em> is off, or
+you don't use the local Allsky Website), the module moves them to <code>images/&lt;day&gt;/</code> on its
+first run: images, thumbnails, marked copies and json sidecars. A file that is already
+there is only deleted from the Website's folder. <code>meteors.json</code>, <code>meteors_vetoed.json</code>
+and <code>vetoed/</code> stay. Folders of days that Allsky has already cleaned up come back and
+are removed by its next cleanup. If the copy does go to the local Allsky Website, or you set
+an <em>Output Folder</em>, nothing is moved.</p>
 <p>The day folder follows Allsky's own convention: it is the night's <em>evening</em> date
 (<code>DATE_NAME</code>, 12-hour offset), while the file name carries the real timestamp. A
 meteor at 03:15 on the 19th therefore lands in <code>images/20260918/</code> as
@@ -6933,14 +6971,13 @@ on those keeps working when you switch to this module:</p>
 </table>
 <p>One difference to the built-in: its image values point at the frame it analysed. Here a
 meteor is only confirmed one frame later, so they point at the <strong>saved meteor image</strong>
-instead. With <em>Browse in the Allsky WebUI</em> off, the path points into the website folder
-and the URL stays empty.</p>
+instead.</p>
 <p>Run only one of the two meteor modules: both publish <code>AS_METEORCOUNT</code>, and whichever
 runs last wins.</p>
 <h3 id="why-true-colour-matters">Why true colour matters<a class="headerlink" href="#why-true-colour-matters" title="Permanent link">¶</a></h3>
 <p>Meteor colour encodes composition — green from magnesium/oxygen, yellow/orange from
 sodium/iron, blue-white for fast trails. The gallery image is therefore never
-painted over; the optional marked copy draws brackets <em>around</em> the streak, never on
+painted over; the optional marked copy draws its marker <em>around</em> the streak, never on
 it.</p>
 <h3 id="arming-the-fragmented-trail-veto">Arming the fragmented-trail veto<a class="headerlink" href="#arming-the-fragmented-trail-veto" title="Permanent link">¶</a></h3>
 <p>The veto ships in shadow mode: it measures <code>frag_n</code> on every detection and writes it to
@@ -7102,7 +7139,7 @@ Allsky has already saved and reports what it would have confirmed and rejected, 
 <p>It tests the <strong>installed</strong> module with the settings of your night flow — the same code and
 the same fisheye calibration that run live — and only the frames Allsky would have
 treated as night. Everything happens in a sandbox folder it prints at the start: no
-detector state, no settings, no website and no overlay variables are touched, and nothing
+detector state, no settings, no Allsky Website and no overlay variables are touched, and nothing
 is uploaded. The marked copies it saves show exactly what was detected.</p>
 <p><strong>How close it gets.</strong> On 2026-09-17 here, the replay found 4 of the 6 meteors the module
 saved live that night and reported 3 more, which on inspection were two satellite
@@ -7120,7 +7157,7 @@ that detection works at all — not an exact re-run of a live night.</p>
 record when a frame was <em>processed</em>, replay stamps when it was <em>captured</em>, so the tool
 pairs a live stamp with the latest replayed meteor up to one maximum exposure plus a
 margin before it.</p>
-<h2 id="aligning-the-websites-constellation-overlay">Aligning the Website's constellation overlay<a class="headerlink" href="#aligning-the-websites-constellation-overlay" title="Permanent link">¶</a></h2>
+<h2 id="aligning-the-allsky-websites-constellation-overlay">Aligning the Allsky Website's constellation overlay<a class="headerlink" href="#aligning-the-allsky-websites-constellation-overlay" title="Permanent link">¶</a></h2>
 <p>Allsky's documentation calls aligning the constellation overlay "a trial-and-error effort
 that takes time": guess the overlay's size, nudge its offsets, rotate it, reload, repeat.
 With a fisheye calibration (see above) there is nothing left to guess.
@@ -7130,8 +7167,8 @@ lens best — from the plate solve:</p>
 <span class="nv">T</span><span class="o">=</span>~/allsky/config/myFiles/modules/moduledata/data/allsky_meteordetect/tools
 <span class="nv">$PY</span><span class="w"> </span><span class="nv">$T</span>/align_overlay.py<span class="w">                               </span><span class="c1"># print the settings, change nothing</span>
 <span class="nv">$PY</span><span class="w"> </span><span class="nv">$T</span>/align_overlay.py<span class="w"> </span>--preview<span class="w"> </span>image-XXXX.jpg<span class="w">      </span><span class="c1"># mark stars vs. overlay on a night frame</span>
-<span class="nv">$PY</span><span class="w"> </span><span class="nv">$T</span>/align_overlay.py<span class="w"> </span>--apply<span class="w">                       </span><span class="c1"># write them into the local Website</span>
-<span class="nv">$PY</span><span class="w"> </span><span class="nv">$T</span>/align_overlay.py<span class="w"> </span>--config<span class="w"> </span>~/allsky/config/remote_configuration.json<span class="w">   </span><span class="c1"># remote Website</span>
+<span class="nv">$PY</span><span class="w"> </span><span class="nv">$T</span>/align_overlay.py<span class="w"> </span>--apply<span class="w">                       </span><span class="c1"># write them into the local Allsky Website</span>
+<span class="nv">$PY</span><span class="w"> </span><span class="nv">$T</span>/align_overlay.py<span class="w"> </span>--config<span class="w"> </span>~/allsky/config/remote_configuration.json<span class="w">   </span><span class="c1"># remote Allsky Website</span>
 </code></pre></div>
 <p><strong>How it works.</strong> The overlay is drawn by <em>virtualsky</em>, whose zenith-centred projections
 are <code>polar</code> (equidistant), <code>fisheye</code> (equisolid — Allsky's default) and <code>ortho</code>. The
